@@ -17,7 +17,7 @@ UNTESTABLE = "UNTESTABLE"
 class Population(BaseModel):
     """Study population as a filter on NHANES participants."""
 
-    description: str = Field(description="Short human-readable description, e.g. 'Adults aged 18-80'")
+    description: str = Field(description="Short description, e.g. 'Adults aged 18-80'. Only age and sex can be filtered, nothing else")
     min_age: int = Field(description="Minimum age in years (NHANES adults start at 18)")
     max_age: int = Field(description="Maximum age in years (NHANES top-codes age at 80)")
     sex: Sex = Field(description="Restrict to one sex, or 'all'")
@@ -71,6 +71,7 @@ class ConfounderDecision:
     included: bool
     reason: str
     source: str  # "default", "llm", "rule"
+    extra: bool = False  # suggested by the AI: used in the extra check, never for the verdict
 
 
 @dataclass
@@ -110,6 +111,10 @@ class StatsResult:
     descriptives: List[dict] = field(default_factory=list)
     level_effects: List[dict] = field(default_factory=list)
     warnings: List[str] = field(default_factory=list)
+    # Extra check with AI-suggested confounders. Shown to the reader; the verdict never uses it.
+    extra: Optional[Effect] = None
+    extra_covariates: List[str] = field(default_factory=list)
+    extra_n: int = 0
 
 
 @dataclass

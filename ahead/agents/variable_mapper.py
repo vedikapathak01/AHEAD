@@ -64,6 +64,9 @@ def map_hypothesis(draft: HypothesisDraft, df: pd.DataFrame, hid: str, round_no:
 
     pop = draft.population
     pop.min_age, pop.max_age = max(pop.min_age, 18), min(pop.max_age, 80)
+    # describe the filters really applied: an AI may write "never smokers", which cannot be filtered here
+    who = {"all": "Adults", "female": "Women", "male": "Men"}[pop.sex]
+    pop.description = f"{who} aged {pop.min_age}" + ("+" if pop.max_age >= 80 else f"-{pop.max_age}")
     sub = population_frame(df, pop)
     n = int(sub[[exposure, outcome]].dropna().shape[0])
     if n < MIN_SAMPLE_SIZE:
