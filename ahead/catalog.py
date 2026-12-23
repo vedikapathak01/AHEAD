@@ -6,6 +6,7 @@ concepts to these names, and the confounder detector picks adjustment sets
 from them. ``concept`` groups variables that measure the same construct so a
 variable is never used to adjust for itself (e.g. BMI when testing obesity).
 """
+import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
@@ -36,10 +37,10 @@ _VARS: List[Variable] = [
     # --- Demographics -------------------------------------------------------
     Variable("age", "Age", CONTINUOUS, "age", "DEMO_L.RIDAGEYR",
              "Age in years at screening (top-coded at 80).", "years",
-             ("age", "older", "aging", "elderly")),
+             ("age", "older", "aging", "elderly", "younger", "young")),
     Variable("female", "Female sex", BINARY, "sex", "DEMO_L.RIAGENDR",
              "1 = female, 0 = male.", "",
-             ("sex", "gender", "female", "women", "woman")),
+             ("sex", "gender", "female", "women", "woman", "male", "men", "man")),
     Variable("race_ethnicity", "Race/ethnicity", CATEGORICAL, "race", "DEMO_L.RIDRETH3",
              "Self-reported race and Hispanic origin.", "",
              ("race", "ethnicity", "ethnic", "hispanic", "black", "asian"),
@@ -54,7 +55,7 @@ _VARS: List[Variable] = [
              ("income", "poverty", "wealth", "socioeconomic", "ses")),
     Variable("low_income", "Low income (PIR < 1.3)", BINARY, "socioeconomic", "DEMO_L.INDFMPIR",
              "1 = family income below 130% of the poverty line.", "",
-             ("low income", "poor", "poverty")),
+             ("low income", "poor people", "poor families", "poverty")),
     # --- Body measures ------------------------------------------------------
     Variable("bmi", "Body mass index", CONTINUOUS, "adiposity", "BMX_L.BMXBMI",
              "Measured BMI.", "kg/m²", ("bmi", "body mass", "weight")),
@@ -72,7 +73,7 @@ _VARS: List[Variable] = [
     Variable("hypertension", "Hypertension", BINARY, "blood_pressure",
              "BPXO_L + BPQ_L.BPQ020",
              "1 = mean BP ≥ 130/80 mmHg (ACC/AHA 2017) or ever told by a doctor of high blood pressure.",
-             "", ("hypertension", "high blood pressure", "hypertensive")),
+             "", ("hypertension", "high blood pressure", "high bp", "hypertensive")),
     # --- Metabolic ----------------------------------------------------------
     Variable("diabetes", "Diabetes", BINARY, "glycemia", "DIQ_L.DIQ010 + GHB_L.LBXGH",
              "1 = doctor-diagnosed diabetes or HbA1c ≥ 6.5%.", "",
@@ -154,6 +155,19 @@ CATALOG: Dict[str, Variable] = {v.name: v for v in _VARS}
 DEFAULT_CONFOUNDERS = ["age", "female", "race_ethnicity", "income_pir", "education", "current_smoker", "bmi"]
 
 
+# Rough causal order. A confounder must come before (or alongside) the exposure and before the outcome;
+# anything later could be a result of the exposure, and adjusting for it would hide a real effect.
+CAUSAL_ORDER = {"age": 0, "sex": 0, "race": 0, "socioeconomic": 1,
+                "smoking": 2, "alcohol": 2, "activity": 2, "sedentary": 2, "sleep": 2, "caffeine": 2, "diet_sugar": 2,
+                "diet_fiber": 2, "diet_sodium": 2, "diet_energy": 2, "depression": 2,
+                "adiposity": 3, "blood_pressure": 4, "glycemia": 4, "lipids": 4,
+                "cardiovascular": 5, "stroke": 5, "respiratory": 5, "arthritis": 5, "cancer": 5}
+
+# One variable per topic that the data search considers on top of the standard set
+SEARCH_CANDIDATES = ["smoking_status", "regular_drinker", "physically_active", "sedentary_min", "sleep_hours", "depression",
+                     "caffeine_mg", "sugar_g", "fiber_g", "sodium_mg", "energy_kcal"]
+
+
 def get(name: str) -> Optional[Variable]:
     return CATALOG.get(name)
 
@@ -169,23 +183,29 @@ def catalog_prompt(available_n: Optional[Dict[str, int]] = None) -> str:
     return "\n".join(lines)
 
 
-def match_concept(text: str, outcome_only: bool = False) -> List[Tuple[int, int, str]]:
-    """Find catalog variables mentioned in ``text``.
+def find_mentions(text: str, outcome_only: bool = False) -> List[Tuple[int, int, str]]:
+    """Find catalog variables named in ``text`` as whole words: (start, end, name), in reading order.
 
-    Returns (position, -match_length, name) sorted by where the mention appears,
-    so the first item is the earliest mention (longest alias wins ties).
+    Matching whole words stops "increases" from matching "ses" or "steak" from matching "tea". When one
+    mention sits inside a longer one ("sugar" in "blood sugar"), only the longer one counts.
     """
-    t = f" {text.lower()} "
-    hits = []
+    t = text.lower()
+    found = []
     for v in _VARS:
         if outcome_only and not v.can_be_outcome:
             continue
         best = None
         for alias in (v.name.replace("_", " "),) + v.aliases:
-            pos = t.find(alias.lower())
-            if pos >= 0 and (best is None or (pos, -len(alias)) < best):
-                best = (pos, -len(alias))
+            m = re.search(rf"(?<![a-z0-9]){re.escape(alias.lower())}(?:s|es|d|ed|ing)?(?![a-z0-9])", t)
+            if m and (best is None or (m.start(), -m.end()) < (best[0], -best[1])):
+                best = (m.start(), m.end())
         if best:
-            hits.append((best[0], best[1], v.name))
-    hits.sort()
-    return hits
+            found.append((best[0], best[1], v.name))
+    found = [f for f in found
+             if not any(g[0] <= f[0] and f[1] <= g[1] and g[1] - g[0] > f[1] - f[0] for g in found)]
+    return sorted(found, key=lambda f: (f[0], -f[1], f[2]))
+
+
+def match_concept(text: str, outcome_only: bool = False) -> List[Tuple[int, int, str]]:
+    """Like ``find_mentions`` but as (position, -match_length, name), best match first."""
+    return [(s, s - e, name) for s, e, name in find_mentions(text, outcome_only)]

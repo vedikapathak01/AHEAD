@@ -32,7 +32,7 @@ def _subgroups(r: HypothesisResult) -> List[HypothesisDraft]:
     return [draft_from_pair(h.exposure, h.outcome, h.direction, why, p, h.id) for p in pops]
 
 
-def _rules(results: Sequence[HypothesisResult], n: int) -> Tuple[List[HypothesisDraft], str]:
+def standard_follow_ups(results: Sequence[HypothesisResult], n: int) -> Tuple[List[HypothesisDraft], str]:
     drafts: List[HypothesisDraft] = []
     notes = []
     for r in results:
@@ -42,6 +42,7 @@ def _rules(results: Sequence[HypothesisResult], n: int) -> Tuple[List[Hypothesis
             notes.append(f"{r.hypothesis.id} held up, so test it within subgroups")
         elif r.verdict.label == CONFOUNDED and s and s.confounder_impact:
             top = max(s.confounder_impact, key=lambda k: s.confounder_impact[k])
+            top = "current_smoker" if top == "smoking_status" else top  # a yes/no exposure gives a clearer follow-up
             outcome = r.hypothesis.outcome
             if catalog.CATALOG[top].concept != catalog.CATALOG[outcome].concept:
                 drafts.append(draft_from_pair(top, outcome, "any",
@@ -78,7 +79,9 @@ to false if the question has been answered well enough.
 `exposure` and `outcome` must be exact names from this catalog (outcome binary or continuous):
 {catalog.catalog_prompt()}"""
         out = llm.structured(prompt, _Refinement)
-        if out:
-            return out.continue_exploring, out.hypotheses[:n], out.reasoning, "llm"
-    drafts, reasoning = _rules(round_results, n)
+        if out and out.continue_exploring and out.hypotheses:
+            return True, out.hypotheses[:n], out.reasoning, "llm"
+        # The AI may not end the challenge early: fall through to the standard follow-ups
+        # (test the confounder itself, or check subgroups) until the round limit is reached.
+    drafts, reasoning = standard_follow_ups(round_results, n)
     return bool(drafts), drafts, reasoning, "rules"

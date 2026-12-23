@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 from fpdf import FPDF  # noqa: E402
 from fpdf.fonts import FontFace  # noqa: E402
 
-from . import catalog  # noqa: E402
+from . import catalog, plain  # noqa: E402
 from .models import ACCEPTED, CONFOUNDED, REJECTED, UNTESTABLE, WEAKENED, HypothesisResult  # noqa: E402
 from .pipeline import Session  # noqa: E402
 from .report import summary_rows  # noqa: E402
@@ -28,8 +28,8 @@ CRUDE, ADJUSTED = "#2a78d6", "#eb6834"  # light-mode categorical slots 1-2
 VERDICT = {  # colour, icon, short meaning
     ACCEPTED: ((12, 140, 12), "✓", "Significant before and after adjustment"),
     WEAKENED: ((196, 132, 0), "◐", "Significant, but notably attenuated by adjustment"),
-    CONFOUNDED: ((208, 59, 59), "⚠", "Significant crude, disappears after adjustment"),
-    REJECTED: ((110, 110, 118), "✕", "Not significant, even crude"),
+    CONFOUNDED: ((208, 59, 59), "⚠", "Shrinks notably and is no longer significant after adjustment"),
+    REJECTED: ((110, 110, 118), "✕", "Not significant, opposite direction, or inconclusive"),
     UNTESTABLE: ((110, 110, 118), "–", "Could not be analysed"),
 }
 
@@ -178,7 +178,7 @@ def _hypothesis(pdf: _PDF, r: HypothesisResult):
 
     pdf.kv("Exposure", f"{h.exposure}: {ev.description} [{ev.source}]")
     pdf.kv("Outcome", f"{h.outcome}: {ov.description} [{ov.source}]")
-    adj = [c.variable for c in r.confounders if c.included]
+    adj = [c.variable for c in r.confounders if c.included and not c.extra]
     excl = [f"{c.variable} ({c.role.replace('_', ' ')})" for c in r.confounders if not c.included]
     pdf.kv("Adjusted for", ", ".join(adj) or "none")
     if excl:
@@ -202,6 +202,8 @@ def _hypothesis(pdf: _PDF, r: HypothesisResult):
         t.row([f"Crude {s.effect_measure}", _eff(s.crude), _p(s.crude.p_value)])
         if s.adjusted:
             t.row([f"Adjusted {s.effect_measure}", _eff(s.adjusted), _p(s.adjusted.p_value)])
+        if s.extra:
+            t.row([f"Extra check (+ {', '.join(s.extra_covariates)})", _eff(s.extra), _p(s.extra.p_value)])
         t.row(["FDR q-value (whole run)", "", _p(r.q_value)])
     pdf.ln(2)
     if pdf.get_y() > pdf.h - 55:
@@ -261,7 +263,7 @@ def to_pdf(session: Session) -> bytes:
     st = session.settings
     pdf.kv("Generated", session.started)
     pdf.kv("Data", "NHANES August 2021 – August 2023 (CDC/NCHS), adults 18+")
-    pdf.kv("Reasoning", f"Claude ({session.model})" if session.llm_enabled else "Rule-based agents (no LLM)")
+    pdf.kv("Reasoning", f"{session.llm_name} ({session.model})" if session.llm_enabled else "Rule-based agents (no LLM)")
     pdf.kv("Settings", f"α = {st.alpha} · attenuation threshold {st.attenuation_threshold:.0%} · "
                        f"survey-weighted: {'yes' if st.survey_weighted else 'no'} · max rounds {st.max_rounds}")
     pdf.kv("Stopped", session.stop_reason)
@@ -358,17 +360,29 @@ def to_pdf(session: Session) -> bytes:
             pdf.para(f"•  {s_}", size=9)
 
     pdf.add_page()
+    c = plain.conclusion(results, session.settings.alpha)
+    pdf.h2("Conclusion")
+    pdf.para(c["headline"], size=12, style="B", h=6)
+    pdf.ln(1.5)
+    for point in c["points"]:
+        pdf.para(f"•  {point}")
+    pdf.ln(1.5)
+    pdf.para(c["meaning"])
+    pdf.ln(1.5)
+    pdf.para(c["caution"], size=9, color=MUTED)
+    pdf.ln(3)
     pdf.h2("Methods")
     pdf.para(
         "Each hypothesis is mapped to derived NHANES 2021–2023 variables. The Test Selector picks the crude test "
         "from the exposure and outcome types (Welch t-test, Pearson, ANOVA, chi-square or point-biserial) and a "
         "linear or logistic regression. Crude and confounder-adjusted regressions are fitted on the same complete-case "
         "sample with NHANES sampling weights (day-1 dietary weights when a dietary variable is involved) and "
-        "cluster-robust standard errors over the 15 strata × 30 PSUs, with a t reference distribution. Continuous "
+        "cluster-robust standard errors over the 15 strata × 30 PSUs, with a t reference distribution on the survey design degrees of freedom (PSUs minus strata). Continuous "
         "exposures are standardised (effect per 1 SD).")
     pdf.ln(2)
     pdf.para(
-        "Confounders start from a standard set (age, sex, race/ethnicity, income, education, smoking, BMI). Variables "
+        "Confounders start from a standard set (age, sex, race/ethnicity, income, education, smoking, BMI). The survey is "
+        "then searched for further factors linked to both the exposure and the outcome. Variables "
         "measuring the same construct as the exposure or outcome are removed, and mediators and colliders are not "
         "adjusted for. Confounder impact is the share of the crude effect removed when each confounder is added alone.")
     pdf.ln(2)

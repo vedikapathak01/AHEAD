@@ -2,7 +2,7 @@
 import json
 from typing import List
 
-from . import catalog
+from . import catalog, plain
 from .models import HypothesisResult
 from .pipeline import Session
 
@@ -42,7 +42,7 @@ def _section(r: HypothesisResult) -> str:
            f"- Outcome: `{h.outcome}` — {ov.label} ({ov.source}); {ov.description}",
            f"- Expected direction: {h.direction}; rationale: {h.rationale}",
            f"- Proposed by: {h.origin}" + (f" (follow-up of {h.parent_id})" if h.parent_id else ""), ""]
-    adj = [c.variable for c in r.confounders if c.included]
+    adj = [c.variable for c in r.confounders if c.included and not c.extra]
     excl = [f"{c.variable} ({c.role})" for c in r.confounders if not c.included]
     out.append(f"**Adjusted for:** {', '.join(adj) or 'none'}" + (f"; **not adjusted:** {', '.join(excl)}" if excl else ""))
     out.append("")
@@ -53,6 +53,8 @@ def _section(r: HypothesisResult) -> str:
                 f"| Crude {s.effect_measure} | {_eff(s.crude)} | {_p(s.crude.p_value)} |"]
         if s.adjusted:
             out.append(f"| Adjusted {s.effect_measure} | {_eff(s.adjusted)} | {_p(s.adjusted.p_value)} |")
+        if s.extra:
+            out.append(f"| Extra check, also adjusted for {', '.join(s.extra_covariates)} (n = {s.extra_n:,}; not used for the verdict) | {_eff(s.extra)} | {_p(s.extra.p_value)} |")
         out.append("")
         if s.confounder_impact:
             imp = ", ".join(f"{k} {v:+.0%}" for k, v in sorted(s.confounder_impact.items(), key=lambda kv: -abs(kv[1])))
@@ -74,7 +76,7 @@ def to_markdown(session: Session) -> str:
         f"- Research question: **{session.question or 'Autonomous exploration'}**",
         f"- Generated: {session.started}",
         f"- Data: NHANES August 2021 – August 2023 (CDC/NCHS)",
-        f"- Reasoning engine: {'Claude (' + session.model + ')' if session.llm_enabled else 'rule-based agents (no LLM)'}",
+        f"- Reasoning engine: {session.llm_name + ' (' + session.model + ')' if session.llm_enabled else 'rule-based agents (no LLM)'}",
         f"- Settings: α = {st.alpha}, attenuation threshold = {st.attenuation_threshold:.0%}, "
         f"survey-weighted = {st.survey_weighted}, max rounds = {st.max_rounds}",
         f"- Stopped because: {session.stop_reason}", "",
@@ -95,15 +97,19 @@ def to_markdown(session: Session) -> str:
             lines += [f"**Refinement:** {rnd.refinement}", ""]
     if session.skipped:
         lines += ["## Hypotheses that could not be tested", ""] + [f"- {s}" for s in session.skipped] + [""]
+    if session.results:
+        c = plain.conclusion(session.results, session.settings.alpha)
+        lines += ["## Conclusion", "", f"**{c['headline']}**", ""] + [f"- {p}" for p in c["points"]]
+        lines += ["", c["meaning"], "", c["caution"], ""]
     lines += ["## Methods", "",
               "Hypotheses are mapped to derived NHANES variables. For each, the Test Selector picks the crude test from "
               "the exposure/outcome types (t-test, Pearson, ANOVA, chi-square, point-biserial) and a linear or logistic "
               "regression model. Crude and adjusted regressions are fitted on the same complete-case sample with NHANES "
               "sampling weights and cluster-robust standard errors over the stratum × PSU design (t reference "
-              "distribution). Continuous exposures are standardised (per 1 SD). The verdict compares crude and adjusted "
+              "distribution on PSUs minus strata degrees of freedom). Continuous exposures are standardised (per 1 SD). The verdict compares crude and adjusted "
               "results: ACCEPTED (significant before and after), WEAKENED (significant but attenuated beyond the "
-              "threshold), CONFOUNDED (significance lost or direction reversed after adjustment), REJECTED (no crude "
-              "association, or opposite to the hypothesised direction).", "",
+              "threshold), CONFOUNDED (effect shrinks beyond the threshold and significance is lost, or the direction reverses), "
+              "REJECTED (no crude association, opposite to the hypothesised direction, or inconclusive after adjustment).", "",
               "*Findings are associations in cross-sectional data and should be treated as hypothesis-generating.*"]
     return "\n".join(lines)
 

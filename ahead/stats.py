@@ -21,7 +21,7 @@ from scipy import stats as sps
 from . import catalog
 from .agents.variable_mapper import population_frame
 from .catalog import BINARY, CATEGORICAL, CONTINUOUS
-from .config import MIN_SAMPLE_SIZE
+from .config import MIN_EVENTS, MIN_SAMPLE_SIZE
 from .models import Effect, Hypothesis, StatsResult, TestPlan
 
 
@@ -58,7 +58,6 @@ def _fit(y, X, model: str, weights, clusters):
         warnings.simplefilter("always")
         glm = sm.GLM(y, X, family=family, var_weights=weights)
         if clusters is not None:
-            # NHANES 2021-23 has only 30 PSUs, so use t rather than normal reference distributions
             res = glm.fit(cov_type="cluster", cov_kwds={"groups": clusters}, use_t=True)
         else:
             res = glm.fit()
@@ -67,19 +66,32 @@ def _fit(y, X, model: str, weights, clusters):
     return res, msgs
 
 
-def _effect(res, terms: List[str], model: str, term: str) -> Effect:
-    b = res.params[term]
-    lo, hi = res.conf_int().loc[term]
+def design_df(strata: pd.Series, clusters: np.ndarray) -> int:
+    """NHANES degrees of freedom: sampled areas (PSUs) minus strata, e.g. 30 - 15 = 15."""
+    return max(int(len(np.unique(clusters)) - strata.nunique()), 1)
+
+
+def _effect(res, terms: List[str], model: str, term: str, ddf: Optional[int] = None) -> Effect:
+    """Estimate, 95% CI and p-value. ``ddf`` is the survey design df; None means an unweighted analysis."""
+    b, se = float(res.params[term]), float(res.bse[term])
+    dist = sps.t(ddf) if ddf else sps.norm
+    margin = dist.ppf(0.975) * se
+    lo, hi = b - margin, b + margin
     if len(terms) == 1:
-        p = float(res.pvalues[term])
+        p = float(2 * dist.sf(abs(b / se))) if se > 0 else float("nan")
     else:  # joint Wald test of all exposure dummies
-        R = np.zeros((len(terms), len(res.params)))
-        for i, t in enumerate(terms):
-            R[i, list(res.params.index).index(t)] = 1
-        p = float(res.wald_test(R, scalar=True).pvalue)
+        beta = res.params[terms].to_numpy()
+        cov = res.cov_params().loc[terms, terms].to_numpy()
+        q, wald = len(terms), float(beta @ np.linalg.pinv(cov) @ beta)
+        if ddf and ddf >= q:  # design-adjusted F test, the usual choice for survey data
+            p = float(sps.f.sf(wald * (ddf - q + 1) / (ddf * q), q, ddf - q + 1))
+        else:
+            p = float(sps.chi2.sf(wald, q))
+    if not np.isfinite([b, se, p]).all():
+        raise AnalysisError("The model could not produce a reliable estimate for this group.")
     if model == "logistic":
         return Effect(float(np.exp(b)), float(np.exp(lo)), float(np.exp(hi)), p, term)
-    return Effect(float(b), float(lo), float(hi), p, term)
+    return Effect(b, float(lo), float(hi), p, term)
 
 
 def _primary_test(plan: TestPlan, x: pd.Series, y: pd.Series) -> Tuple[float, float]:
@@ -152,6 +164,9 @@ def run(df: pd.DataFrame, h: Hypothesis, plan: TestPlan, covariates: List[str],
     y = d[h.outcome].astype(float)
     if ov.kind == BINARY and y.nunique() < 2:
         raise AnalysisError("Outcome has no variation in this population.")
+    if ov.kind == BINARY and min(y.sum(), n - y.sum()) < MIN_EVENTS:
+        raise AnalysisError(f"Only {int(min(y.sum(), n - y.sum()))} people in one of the outcome groups "
+                            f"(minimum {MIN_EVENTS}), which is too few for a reliable result.")
 
     # exposure coding
     if ev.kind == CONTINUOUS:
@@ -176,6 +191,8 @@ def run(df: pd.DataFrame, h: Hypothesis, plan: TestPlan, covariates: List[str],
     w = d[weight_col] / d[weight_col].mean() if weighted else None
     clusters = pd.factorize(d["SDMVSTRA"].astype(int).astype(str) + "-" + d["SDMVPSU"].astype(int).astype(str))[0] if weighted else None
 
+    ddf = design_df(d["SDMVSTRA"], clusters) if weighted else None
+
     stat, p_primary = _primary_test(plan, x_raw, y)
 
     X_crude = sm.add_constant(exp_cols, has_constant="add")
@@ -184,14 +201,14 @@ def run(df: pd.DataFrame, h: Hypothesis, plan: TestPlan, covariates: List[str],
 
     # for categorical exposures report the level with the largest crude effect
     main_term = max(exp_terms, key=lambda t: abs(crude_res.params[t]))
-    crude = _effect(crude_res, exp_terms, plan.model, main_term)
+    crude = _effect(crude_res, exp_terms, plan.model, main_term, ddf)
 
     adjusted, attenuation, level_effects, impacts = None, None, [], {}
     if covariates:
         X_adj, groups = _design(d, exp_cols, covariates)
         adj_res, msgs = _fit(y, X_adj, plan.model, w, clusters)
         result_warnings += msgs
-        adjusted = _effect(adj_res, exp_terms, plan.model, main_term)
+        adjusted = _effect(adj_res, exp_terms, plan.model, main_term, ddf)
         b0, b1 = crude_res.params[main_term], adj_res.params[main_term]
         attenuation = float(1 - b1 / b0) if b0 != 0 else None
 
@@ -208,7 +225,7 @@ def run(df: pd.DataFrame, h: Hypothesis, plan: TestPlan, covariates: List[str],
             row = {"level": t.replace("exposure_", "")}
             for label, res in (("crude", crude_res), ("adjusted", adj_res)):
                 if res is not None:
-                    e = _effect(res, [t], plan.model, t)
+                    e = _effect(res, [t], plan.model, t, ddf)
                     row.update({f"{label}": e.estimate, f"{label}_ci": (e.ci_low, e.ci_high), f"{label}_p": e.p_value})
             level_effects.append(row)
 
@@ -220,6 +237,79 @@ def run(df: pd.DataFrame, h: Hypothesis, plan: TestPlan, covariates: List[str],
         descriptives=_descriptives(x_raw, y, w, ev.kind, ov.kind), level_effects=level_effects,
         warnings=result_warnings,
     )
+
+
+def screen_confounders(df: pd.DataFrame, h: Hypothesis, core: List[str], candidates: List[str],
+                       weighted: bool = True) -> Dict[str, Tuple[float, float]]:
+    """For each candidate: (p-value of its link with the exposure, p-value of its link with the outcome).
+
+    Both links are measured with the standard confounders already accounted for, so a candidate only counts
+    if it adds something new. Whether the exposure-outcome link is significant plays no part in the search.
+    """
+    ev, ov = catalog.CATALOG[h.exposure], catalog.CATALOG[h.outcome]
+    weight_col = "WTDRD1" if any(catalog.CATALOG[v].dietary for v in [h.exposure, h.outcome] + core) else "WTMEC2YR"
+    base = population_frame(df, h.population)
+    out: Dict[str, Tuple[float, float]] = {}
+    for cand in candidates:
+        cols = [h.exposure, h.outcome, cand] + core
+        d = base.dropna(subset=cols + (["SDMVSTRA", "SDMVPSU", weight_col] if weighted else []))
+        if weighted:
+            d = d[d[weight_col] > 0]
+        if len(d) < MIN_SAMPLE_SIZE:
+            continue
+        # smoking history = having smoked in the past, on top of current smoking in the standard set
+        z = (d[cand] == "Former").astype(float) if cand == "smoking_status" else d[cand].astype(float)
+        y = d[h.outcome].astype(float)
+        if z.std() == 0 or y.std() == 0:
+            continue
+        binary_z = z.nunique() == 2
+        w = d[weight_col] / d[weight_col].mean() if weighted else None
+        clusters = pd.factorize(d["SDMVSTRA"].astype(int).astype(str) + "-" + d["SDMVPSU"].astype(int).astype(str))[0] if weighted else None
+        ddf = design_df(d["SDMVSTRA"], clusters) if weighted else None
+        if ev.kind == CATEGORICAL:
+            x = pd.get_dummies(d[h.exposure].cat.remove_unused_categories(), prefix="exposure", drop_first=True, dtype=float)
+        else:
+            x = d[h.exposure].astype(float)
+            x = ((x - x.mean()) / x.std() if ev.kind == CONTINUOUS else x).to_frame("exposure")
+        kept = [c for c in core if d[c].nunique() > 1]
+        try:
+            X, _ = _design(d, x, kept)
+            r1, _ = _fit(z if binary_z else (z - z.mean()) / z.std(), X, "logistic" if binary_z else "linear", w, clusters)
+            p_exposure = _effect(r1, list(x.columns), "linear", x.columns[0], ddf).p_value
+            Xz = X.assign(candidate=z if binary_z else (z - z.mean()) / z.std())
+            r2, _ = _fit(y, Xz, "logistic" if ov.kind == BINARY else "linear", w, clusters)
+            p_outcome = _effect(r2, ["candidate"], "linear", "candidate", ddf).p_value
+        except (AnalysisError, np.linalg.LinAlgError, ValueError):
+            continue
+        out[cand] = (p_exposure, p_outcome)
+    return out
+
+
+def complete_cases(df: pd.DataFrame, h: Hypothesis, covariates: List[str]) -> int:
+    """People with an answer for the exposure, the outcome and every covariate."""
+    d = population_frame(df, h.population)
+    diet = any(catalog.CATALOG[v].dietary for v in [h.exposure, h.outcome] + covariates)
+    d = d[d["WTDRD1" if diet else "WTMEC2YR"] > 0]
+    return int(d[[h.exposure, h.outcome] + covariates].notna().all(axis=1).sum())
+
+
+def factor_gap(df: pd.DataFrame, h: Hypothesis, s: StatsResult, factor: str) -> Optional[Tuple[float, float]]:
+    """Weighted level of ``factor`` in the low and high exposure groups, on the sample that was analysed.
+
+    Shows why a factor can confound a link. Only for yes/no factors, age and BMI, whose values read naturally.
+    """
+    factor = "current_smoker" if factor == "smoking_status" else factor  # "19% smoke" reads naturally
+    fv, ev = catalog.CATALOG[factor], catalog.CATALOG[h.exposure]
+    if ev.kind == CATEGORICAL or not (fv.kind == BINARY or factor in ("age", "bmi")):
+        return None
+    d = population_frame(df, h.population)
+    cols = list(dict.fromkeys([h.exposure, h.outcome, factor] + s.covariates))
+    d = d.dropna(subset=cols + (["SDMVSTRA", "SDMVPSU", s.weight_column] if s.weighted else []))
+    if s.weighted:
+        d = d[d[s.weight_column] > 0]
+    rows = _descriptives(d[h.exposure].astype(float), d[factor].astype(float),
+                         d[s.weight_column] if s.weighted else None, ev.kind, fv.kind)
+    return (rows[0]["value"], rows[-1]["value"]) if len(rows) > 1 else None
 
 
 def benjamini_hochberg(pvalues: List[float]) -> List[float]:

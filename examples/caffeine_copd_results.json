@@ -1,6 +1,6 @@
 {
   "question": "Does high caffeine intake increase COPD risk?",
-  "started": "2026-12-05 01:45",
+  "started": "2026-12-23 19:17",
   "llm_enabled": false,
   "model": "claude-opus-5-5",
   "settings": {
@@ -39,49 +39,136 @@
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "female",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "race_ethnicity",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "income_pir",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "education",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
-        },
-        {
-          "variable": "current_smoker",
-          "role": "confounder",
-          "included": true,
-          "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "bmi",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
+        },
+        {
+          "variable": "smoking_status",
+          "role": "confounder",
+          "included": true,
+          "reason": "Found in the data: linked to both High caffeine (\u2265 200 mg/day) (p < 0.001) and COPD (p < 0.001).",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "current_smoker",
+          "role": "same_construct",
+          "included": false,
+          "reason": "Already covered by smoking history.",
+          "source": "default",
+          "extra": false
+        },
+        {
+          "variable": "fiber_g",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "regular_drinker",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to High caffeine (\u2265 200 mg/day).",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sedentary_min",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to High caffeine (\u2265 200 mg/day) or COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "physically_active",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to High caffeine (\u2265 200 mg/day).",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sleep_hours",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sodium_mg",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "energy_kcal",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "depression",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to High caffeine (\u2265 200 mg/day).",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sugar_g",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
         }
       ],
       "plan": {
@@ -100,17 +187,17 @@
         "primary_statistic": 9.933096460073553,
         "primary_p": 0.0016233322209765852,
         "crude": {
-          "estimate": 1.4759612402144935,
-          "ci_low": 1.0922270538145227,
-          "ci_high": 1.99451348051432,
-          "p_value": 0.013067799277093632,
+          "estimate": 1.4759612402144946,
+          "ci_low": 1.0784510777845038,
+          "ci_high": 2.019991103435857,
+          "p_value": 0.018393210186981226,
           "term": "exposure"
         },
         "adjusted": {
-          "estimate": 1.1826939568043502,
-          "ci_low": 0.8442401207490485,
-          "ci_high": 1.656833122572381,
-          "p_value": 0.31709918416852967,
+          "estimate": 1.1274186598651603,
+          "ci_low": 0.7937645431930147,
+          "ci_high": 1.6013222630216117,
+          "p_value": 0.4775342482284236,
           "term": "exposure"
         },
         "effect_measure": "Odds ratio",
@@ -121,18 +208,18 @@
           "race_ethnicity",
           "income_pir",
           "education",
-          "current_smoker",
-          "bmi"
+          "bmi",
+          "smoking_status"
         ],
-        "attenuation": 0.5689936532895667,
+        "attenuation": 0.6919400674873619,
         "confounder_impact": {
-          "age": 0.304427519730182,
-          "female": -0.10683857129013297,
-          "race_ethnicity": 0.3093103652460325,
-          "income_pir": -0.34731308869603006,
-          "education": -0.27210910784957476,
-          "current_smoker": 0.3246776506246756,
-          "bmi": -0.018288034273152398
+          "age": 0.3044275197301841,
+          "female": -0.1068385712901343,
+          "race_ethnicity": 0.3093103652460306,
+          "income_pir": -0.3473130886960236,
+          "education": -0.2721091078495763,
+          "bmi": -0.018288034273153064,
+          "smoking_status": 0.6734970418776285
         },
         "descriptives": [
           {
@@ -147,12 +234,15 @@
           }
         ],
         "level_effects": [],
-        "warnings": []
+        "warnings": [],
+        "extra": null,
+        "extra_covariates": [],
+        "extra_n": 0
       },
       "verdict": {
         "label": "CONFOUNDED",
-        "reason": "Significant crude (p=0.013) but not after adjustment (p=0.32): the association is explained by the confounders.",
-        "explanation": "Among 4,189 adults aged 18+, the crude odds ratio for High caffeine (\u2265 200 mg/day) on COPD was 1.48 (95% CI 1.09\u20131.99, p=0.013). After adjusting for age, female, race_ethnicity, income_pir, education, current_smoker, bmi, it was 1.18 (95% CI 0.844\u20131.66, p=0.32). The confounders that explain away most of the crude effect are Current smoker (32%) and Race/ethnicity (31%) (share of the crude effect removed when each is adjusted for alone). Verdict: CONFOUNDED. Significant crude (p=0.013) but not after adjustment (p=0.32): the association is explained by the confounders.",
+        "reason": "Significant crude (p=0.018) but not after adjustment (p=0.48) and the effect shrinks by 69%: the confounders explain a notable part of the association.",
+        "explanation": "Among 4,189 adults aged 18+, the crude odds ratio for High caffeine (\u2265 200 mg/day) on COPD was 1.48 (95% CI 1.08\u20132.02, p=0.018). After adjusting for age, female, race_ethnicity, income_pir, education, bmi, smoking_status, it was 1.13 (95% CI 0.794\u20131.6, p=0.48). The confounders that explain away most of the crude effect are Smoking status (67%) and Race/ethnicity (31%) (share of the crude effect removed when each is adjusted for alone). Verdict: CONFOUNDED. Significant crude (p=0.018) but not after adjustment (p=0.48) and the effect shrinks by 69%: the confounders explain a notable part of the association.",
         "limitations": [
           "Cross-sectional design: exposure and outcome are measured at the same time, so temporality and causation cannot be established.",
           "Residual confounding by unmeasured factors (diet quality, genetics, healthcare access) is possible.",
@@ -161,7 +251,7 @@
         ],
         "explained_by": "rules"
       },
-      "q_value": 0.31709918416852967
+      "q_value": 0.4775342482284236
     },
     {
       "hypothesis": {
@@ -190,49 +280,96 @@
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "female",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "race_ethnicity",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "income_pir",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "education",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "bmi",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "current_smoker",
           "role": "same_construct",
           "included": false,
           "reason": "Measures the same construct as the exposure.",
-          "source": "rule"
+          "source": "rule",
+          "extra": false
+        },
+        {
+          "variable": "regular_drinker",
+          "role": "too_many_missing",
+          "included": false,
+          "reason": "Found in the data: linked to both Current smoker (p = 0.0034) and COPD (p = 0.0015). Not used because too many people have no answer.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "depression",
+          "role": "too_many_missing",
+          "included": false,
+          "reason": "Found in the data: linked to both Current smoker (p = 0.0045) and COPD (p < 0.001). Not used because too many people have no answer.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "physically_active",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to Current smoker.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sedentary_min",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to Current smoker or COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sleep_hours",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
         }
       ],
       "plan": {
@@ -251,17 +388,17 @@
         "primary_statistic": 129.86408754192672,
         "primary_p": 4.388186280431503e-30,
         "crude": {
-          "estimate": 3.8833686482895966,
-          "ci_low": 2.8700038100632494,
-          "ci_high": 5.254540779925383,
-          "p_value": 4.471681432461445e-10,
+          "estimate": 3.883368648289601,
+          "ci_low": 2.8336500256809716,
+          "ci_high": 5.321952930617994,
+          "p_value": 1.5297019122376612e-07,
           "term": "exposure"
         },
         "adjusted": {
-          "estimate": 3.762682578354239,
-          "ci_low": 2.641896216568542,
-          "ci_high": 5.35894638731854,
-          "p_value": 1.8891930572573274e-08,
+          "estimate": 3.7626825783542284,
+          "ci_low": 2.6028028104503633,
+          "ci_high": 5.43943633709259,
+          "p_value": 1.4551009548003647e-06,
           "term": "exposure"
         },
         "effect_measure": "Odds ratio",
@@ -274,14 +411,14 @@
           "education",
           "bmi"
         ],
-        "attenuation": 0.023270259532701676,
+        "attenuation": 0.023270259532704674,
         "confounder_impact": {
-          "age": -0.1355094555921259,
-          "female": -0.039299914495379173,
-          "race_ethnicity": 0.04302064978706177,
-          "income_pir": 0.12858457453966254,
-          "education": 0.19592667695926402,
-          "bmi": -0.05200004766041255
+          "age": -0.1355094555921268,
+          "female": -0.03929991449537451,
+          "race_ethnicity": 0.04302064978706033,
+          "income_pir": 0.1285845745396611,
+          "education": 0.19592667695926635,
+          "bmi": -0.05200004766041033
         },
         "descriptives": [
           {
@@ -296,12 +433,15 @@
           }
         ],
         "level_effects": [],
-        "warnings": []
+        "warnings": [],
+        "extra": null,
+        "extra_covariates": [],
+        "extra_n": 0
       },
       "verdict": {
         "label": "ACCEPTED",
         "reason": "Significant before and after adjustment (effect changed by -2%).",
-        "explanation": "Among 5,177 adults aged 18+, the crude odds ratio for Current smoker on COPD was 3.88 (95% CI 2.87\u20135.25, p=4.5e-10). After adjusting for age, female, race_ethnicity, income_pir, education, bmi, it was 3.76 (95% CI 2.64\u20135.36, p=1.9e-08). Verdict: ACCEPTED. Significant before and after adjustment (effect changed by -2%).",
+        "explanation": "Among 5,177 adults aged 18+, the crude odds ratio for Current smoker on COPD was 3.88 (95% CI 2.83\u20135.32, p=1.5e-07). After adjusting for age, female, race_ethnicity, income_pir, education, bmi, it was 3.76 (95% CI 2.6\u20135.44, p=1.5e-06). Verdict: ACCEPTED. Significant before and after adjustment (effect changed by -2%).",
         "limitations": [
           "Cross-sectional design: exposure and outcome are measured at the same time, so temporality and causation cannot be established.",
           "Residual confounding by unmeasured factors (diet quality, genetics, healthcare access) is possible.",
@@ -310,7 +450,7 @@
         ],
         "explained_by": "rules"
       },
-      "q_value": 7.55677222902931e-08
+      "q_value": 5.820403819201459e-06
     },
     {
       "hypothesis": {
@@ -339,49 +479,96 @@
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "race_ethnicity",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "income_pir",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "education",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "bmi",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "female",
           "role": "not_relevant",
           "included": false,
           "reason": "Population is restricted to one sex.",
-          "source": "rule"
+          "source": "rule",
+          "extra": false
         },
         {
           "variable": "current_smoker",
           "role": "same_construct",
           "included": false,
           "reason": "Measures the same construct as the exposure.",
-          "source": "rule"
+          "source": "rule",
+          "extra": false
+        },
+        {
+          "variable": "regular_drinker",
+          "role": "too_many_missing",
+          "included": false,
+          "reason": "Found in the data: linked to both Current smoker (p = 0.0016) and COPD (p = 0.0011). Not used because too many people have no answer.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "depression",
+          "role": "too_many_missing",
+          "included": false,
+          "reason": "Found in the data: linked to both Current smoker (p = 0.0088) and COPD (p < 0.001). Not used because too many people have no answer.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sedentary_min",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to Current smoker or COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "physically_active",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to Current smoker.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sleep_hours",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
         }
       ],
       "plan": {
@@ -400,17 +587,17 @@
         "primary_statistic": 119.87957348560174,
         "primary_p": 6.722002893449966e-28,
         "crude": {
-          "estimate": 5.7121629425700275,
-          "ci_low": 3.7859236472623876,
-          "ci_high": 8.618453123338675,
-          "p_value": 1.5324578104508677e-09,
+          "estimate": 5.712162942570039,
+          "ci_low": 3.7208440928365634,
+          "ci_high": 8.769194480706132,
+          "p_value": 3.177453140270917e-07,
           "term": "exposure"
         },
         "adjusted": {
-          "estimate": 4.9256097751959205,
-          "ci_low": 2.930005183861182,
-          "ci_high": 8.28040571093238,
-          "p_value": 7.452765425356931e-07,
+          "estimate": 4.92560977519593,
+          "ci_low": 2.8665413838372036,
+          "ci_high": 8.46372977355333,
+          "p_value": 1.4804330675690034e-05,
           "term": "exposure"
         },
         "effect_measure": "Odds ratio",
@@ -422,13 +609,13 @@
           "education",
           "bmi"
         ],
-        "attenuation": 0.08501656318792605,
+        "attenuation": 0.08501656318792594,
         "confounder_impact": {
-          "age": -0.03988436334490597,
-          "race_ethnicity": 0.050115095677758736,
-          "income_pir": 0.07473697977789306,
-          "education": 0.15054723220861732,
-          "bmi": -0.014340679856128302
+          "age": -0.03988436334490464,
+          "race_ethnicity": 0.050115095677759736,
+          "income_pir": 0.07473697977789406,
+          "education": 0.1505472322086181,
+          "bmi": -0.014340679856129634
         },
         "descriptives": [
           {
@@ -443,12 +630,15 @@
           }
         ],
         "level_effects": [],
-        "warnings": []
+        "warnings": [],
+        "extra": null,
+        "extra_covariates": [],
+        "extra_n": 0
       },
       "verdict": {
         "label": "ACCEPTED",
         "reason": "Significant before and after adjustment (effect changed by -9%).",
-        "explanation": "Among 2,862 women aged 18+, the crude odds ratio for Current smoker on COPD was 5.71 (95% CI 3.79\u20138.62, p=1.5e-09). After adjusting for age, race_ethnicity, income_pir, education, bmi, it was 4.93 (95% CI 2.93\u20138.28, p=7.5e-07). Verdict: ACCEPTED. Significant before and after adjustment (effect changed by -9%).",
+        "explanation": "Among 2,862 women aged 18+, the crude odds ratio for Current smoker on COPD was 5.71 (95% CI 3.72\u20138.77, p=3.2e-07). After adjusting for age, race_ethnicity, income_pir, education, bmi, it was 4.93 (95% CI 2.87\u20138.46, p=1.5e-05). Verdict: ACCEPTED. Significant before and after adjustment (effect changed by -9%).",
         "limitations": [
           "Cross-sectional design: exposure and outcome are measured at the same time, so temporality and causation cannot be established.",
           "Residual confounding by unmeasured factors (diet quality, genetics, healthcare access) is possible.",
@@ -457,7 +647,7 @@
         ],
         "explained_by": "rules"
       },
-      "q_value": 1.4905530850713862e-06
+      "q_value": 2.9608661351380068e-05
     },
     {
       "hypothesis": {
@@ -486,49 +676,96 @@
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "race_ethnicity",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "income_pir",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "education",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "bmi",
           "role": "confounder",
           "included": true,
           "reason": "Standard epidemiological adjustment variable.",
-          "source": "default"
+          "source": "default",
+          "extra": false
         },
         {
           "variable": "female",
           "role": "not_relevant",
           "included": false,
           "reason": "Population is restricted to one sex.",
-          "source": "rule"
+          "source": "rule",
+          "extra": false
         },
         {
           "variable": "current_smoker",
           "role": "same_construct",
           "included": false,
           "reason": "Measures the same construct as the exposure.",
-          "source": "rule"
+          "source": "rule",
+          "extra": false
+        },
+        {
+          "variable": "regular_drinker",
+          "role": "too_many_missing",
+          "included": false,
+          "reason": "Found in the data: linked to both Current smoker (p = 0.0016) and COPD (p = 0.0011). Not used because too many people have no answer.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "depression",
+          "role": "too_many_missing",
+          "included": false,
+          "reason": "Found in the data: linked to both Current smoker (p = 0.0088) and COPD (p < 0.001). Not used because too many people have no answer.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sedentary_min",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to Current smoker or COPD.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "physically_active",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to Current smoker.",
+          "source": "data",
+          "extra": false
+        },
+        {
+          "variable": "sleep_hours",
+          "role": "not_relevant",
+          "included": false,
+          "reason": "Checked in the data: no clear link to COPD.",
+          "source": "data",
+          "extra": false
         }
       ],
       "plan": {
@@ -547,17 +784,17 @@
         "primary_statistic": 28.388134634482682,
         "primary_p": 9.927188436148754e-08,
         "crude": {
-          "estimate": 2.7635405034637994,
-          "ci_low": 1.785225213836919,
-          "ci_high": 4.277979077984615,
-          "p_value": 4.9714790623656935e-05,
+          "estimate": 2.763540503463797,
+          "ci_low": 1.7526404765750063,
+          "ci_high": 4.357514399764061,
+          "p_value": 0.00025409815893177976,
           "term": "exposure"
         },
         "adjusted": {
-          "estimate": 2.683648480483091,
-          "ci_low": 1.7297649278615566,
-          "ci_high": 4.1635537007347745,
-          "p_value": 7.761968505093977e-05,
+          "estimate": 2.6836484804830967,
+          "ci_low": 1.698033293062107,
+          "ci_high": 4.241359222004263,
+          "p_value": 0.0003489898536876824,
           "term": "exposure"
         },
         "effect_measure": "Odds ratio",
@@ -569,13 +806,13 @@
           "education",
           "bmi"
         ],
-        "attenuation": 0.02885887036656698,
+        "attenuation": 0.028858870366564093,
         "confounder_impact": {
-          "age": -0.27585494092944973,
-          "race_ethnicity": 0.04136628578383039,
-          "income_pir": 0.22275515197469276,
-          "education": 0.27141639932793793,
-          "bmi": -0.07385796653856991
+          "age": -0.2758549409294515,
+          "race_ethnicity": 0.041366285783831835,
+          "income_pir": 0.22275515197469142,
+          "education": 0.2714163993279368,
+          "bmi": -0.07385796653856858
         },
         "descriptives": [
           {
@@ -590,12 +827,15 @@
           }
         ],
         "level_effects": [],
-        "warnings": []
+        "warnings": [],
+        "extra": null,
+        "extra_covariates": [],
+        "extra_n": 0
       },
       "verdict": {
         "label": "ACCEPTED",
         "reason": "Significant before and after adjustment (effect changed by -3%).",
-        "explanation": "Among 2,315 men aged 18+, the crude odds ratio for Current smoker on COPD was 2.76 (95% CI 1.79\u20134.28, p=5e-05). After adjusting for age, race_ethnicity, income_pir, education, bmi, it was 2.68 (95% CI 1.73\u20134.16, p=7.8e-05). Verdict: ACCEPTED. Significant before and after adjustment (effect changed by -3%).",
+        "explanation": "Among 2,315 men aged 18+, the crude odds ratio for Current smoker on COPD was 2.76 (95% CI 1.75\u20134.36, p=0.00025). After adjusting for age, race_ethnicity, income_pir, education, bmi, it was 2.68 (95% CI 1.7\u20134.24, p=0.00035). Verdict: ACCEPTED. Significant before and after adjustment (effect changed by -3%).",
         "limitations": [
           "Cross-sectional design: exposure and outcome are measured at the same time, so temporality and causation cannot be established.",
           "Residual confounding by unmeasured factors (diet quality, genetics, healthcare access) is possible.",
@@ -604,7 +844,7 @@
         ],
         "explained_by": "rules"
       },
-      "q_value": 0.00010349291340125302
+      "q_value": 0.0004653198049169099
     }
   ],
   "skipped": []

@@ -5,9 +5,11 @@ plain-English explanation and limitations around it.
 
     ACCEPTED   significant crude and adjusted, effect not notably attenuated
     WEAKENED   significant both ways, but the effect shrinks notably after adjustment
-    CONFOUNDED significant crude, disappears (or reverses) after adjustment
-    REJECTED   not significant even in the crude analysis, or significant in the
-               opposite direction to the one hypothesised
+    CONFOUNDED significant crude, then the effect shrinks notably AND significance is
+               lost after adjustment, or the direction reverses
+    REJECTED   not significant in the crude analysis; or significant in the opposite
+               direction to the one hypothesised; or significance is lost although the
+               effect barely shrinks (too uncertain, but not explained by confounders)
 """
 from typing import List, Optional
 
@@ -49,16 +51,33 @@ def judge(h: Hypothesis, s: StatsResult, alpha: float, threshold: float) -> tupl
         return REJECTED, f"Significant, but in the opposite direction to the hypothesised {h.direction} association."
     if not s.adjusted:
         return ACCEPTED, "Significant; no confounders were available to adjust for."
-    if not adj_sig:
-        return CONFOUNDED, (f"Significant crude (p={s.crude.p_value:.2g}) but not after adjustment "
-                            f"(p={adj.p_value:.2g}): the association is explained by the confounders.")
     if _sign(s, True) != _sign(s, False):
         return CONFOUNDED, "The direction of the association reverses after adjustment."
+    if not adj_sig:
+        shrink = s.attenuation
+        if shrink is None or shrink >= threshold:
+            by = "" if shrink is None else f" and the effect shrinks by {shrink:.0%}"
+            return CONFOUNDED, (f"Significant crude (p={s.crude.p_value:.2g}) but not after adjustment "
+                                f"(p={adj.p_value:.2g}){by}: the confounders explain a notable part of the association.")
+        return REJECTED, (f"Inconclusive: no longer significant after adjustment (p={adj.p_value:.2g}), but the effect changes by "
+                          f"only {-shrink:+.0%} (threshold {threshold:.0%}), so confounders do not explain it.")
     if s.attenuation is not None and s.attenuation >= threshold:
         return WEAKENED, (f"Still significant after adjustment (p={adj.p_value:.2g}) but the effect shrinks by "
                           f"{s.attenuation:.0%} (threshold {threshold:.0%}).")
     change = "" if s.attenuation is None else f" (effect changed by {-s.attenuation:+.0%})"
     return ACCEPTED, f"Significant before and after adjustment{change}."
+
+
+def rejection_kind(h: Hypothesis, s: StatsResult, alpha: float) -> str:
+    """Why a hypothesis was REJECTED: 'none', 'late', 'opposite', 'opposite_unclear' or 'uncertain'."""
+    adj = s.adjusted or s.crude
+    if s.crude.p_value >= alpha:
+        return "late" if adj.p_value < alpha else "none"
+    want = {"positive": 1, "negative": -1}.get(h.direction)
+    if want and _sign(s, False) != want:
+        same_way = not s.adjusted or _sign(s, True) == _sign(s, False)
+        return "opposite" if adj.p_value < alpha and same_way else "opposite_unclear"
+    return "uncertain"
 
 
 def _top_confounders(s: StatsResult, k: int = 2) -> List[str]:
@@ -95,7 +114,8 @@ def _template(h: Hypothesis, s: StatsResult, label: str, reason: str) -> Verdict
 def evaluate(h: Hypothesis, s: StatsResult, alpha: float, threshold: float) -> Verdict:
     label, reason = judge(h, s, alpha, threshold)
     base = _template(h, s, label, reason)
-    if not llm.available():
+    # the free Gemini tier has a low per-minute limit, so spend it on hypotheses and confounders, not wording
+    if not llm.available() or llm.provider() == "gemini":
         return base
     prompt = f"""Interpret this NHANES 2021-2023 result for a researcher. The verdict is already decided
 by fixed rules; explain it, do not change it.
